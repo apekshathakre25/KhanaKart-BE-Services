@@ -1,0 +1,30 @@
+const dotenv = require("dotenv");
+dotenv.config();
+const express = require("express");
+
+const cors = require("cors");
+const connectToDb = require("./config/connectToDb");
+const authRoute = require("./routes/auth");
+
+const app = express();
+
+app.use(cors());
+
+app.use(express.json());
+
+const PORT = process.env.PORT;
+
+app.use("/auth", authRoute);
+
+connectToDb
+  .connect()
+  .then(() => {
+    console.log("DB connected");
+
+    app.listen(PORT, () => {
+      console.log(`server successfully started on PORT:${PORT}`);
+    });
+  })
+  .catch((err) => {
+    console.error("❌ DB connection failed:", err);
+  });
