@@ -22,9 +22,9 @@ connectToDb
     console.log("DB connected");
 
     app.listen(PORT, () => {
-      console.log(`server successfully started on PORT:${PORT}`);
+      console.log(`Auth service successfully started on PORT:${PORT}`);
     });
   })
   .catch((err) => {
-    console.error("❌ DB connection failed:", err);
+    console.error("DB connection failed:", err);
   });
