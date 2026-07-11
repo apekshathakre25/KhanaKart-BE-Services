@@ -4,7 +4,7 @@ const connectToDb = new Pool({
     host: "localhost",
     port: 5432,
     user: "postgres",
-    password: "Apeksha@123",
+    password: "Akshu@253007",
     database: "khanakart_db"
 });
 

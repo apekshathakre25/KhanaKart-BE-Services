@@ -65,7 +65,7 @@ const addRestaurant = async (req, res) => {
         latitude,
         longitude,
         image_url,
-        formattedadress
+        formatted_address
       )
       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
       RETURNING *`,
@@ -141,7 +141,174 @@ const fetchMyRestaurant = async (req, res) => {
   }
 };
 
+const updateRestaurantStatus = async (req, res) => {
+  try {
+
+    const { id } = req.user
+    const { status } = req.body;
+
+    if (typeof status !== "boolean") {
+      return res.status(400).json({
+        message: "Status must be a boolean",
+      });
+    }
+
+    const isRestaurantExist = await pool.query(
+      'SELECT * FROM restaurant WHERE owner_id=$1', [id]
+    )
+
+    if (isRestaurantExist.rows.length === 0) {
+      return res.status(404).json({
+        message: "No Restaurant Found",
+      });
+    }
+
+    const updatedRestaurant = await pool.query(
+      'UPDATE RESTAURANT set is_open=$1 WHERE owner_id=$2 RETURNING *', [status, id]
+    )
+
+
+    return res.status(200).json({
+      message: "Restaurant status updated successfully",
+      restaurant: updatedRestaurant.rows[0],
+    });
+  } catch (error) {
+    console.error(error);
+
+    return res.status(500).json({
+      message: "Internal Server Error",
+    });
+  }
+
+}
+
+const updateRestaurant = async (req, res) => {
+  try {
+    const { id } = req.user;
+    const { name, description } = req.body;
+
+    const restaurant = await pool.query(
+      "SELECT * FROM restaurant WHERE owner_id = $1",
+      [id]
+    );
+
+    if (restaurant.rows.length === 0) {
+      return res.status(404).json({
+        message: "No Restaurant Found",
+      });
+    }
+
+    const updatedRestaurant = await pool.query(
+      `UPDATE restaurant
+       SET
+         name = COALESCE($1, name),
+         description = COALESCE($2, description)
+       WHERE owner_id = $3
+       RETURNING *`,
+      [name, description, id]
+    );
+
+    return res.status(200).json({
+      message: "Restaurant updated successfully",
+      restaurant: updatedRestaurant.rows[0],
+    });
+  } catch (error) {
+    console.error(error);
+
+    return res.status(500).json({
+      message: "Internal Server Error",
+    });
+  }
+};
+
+
+const getNearByRestaurant = async (req, res) => {
+  try {
+    const { latitude, longitude, radius = 5000, search = "" } = req.query;
+
+    if (!latitude || !longitude) {
+      return res.status(400).json({
+        message: "Latitude and Longitude are required",
+      });
+    }
+
+    const query = `
+      SELECT *,
+        ROUND((distance / 1000)::numeric, 2) AS distance_km
+      FROM (
+        SELECT *,
+          (
+            6371000 * acos(
+              cos(radians($1)) *
+              cos(radians(latitude)) *
+              cos(radians(longitude) - radians($2)) +
+              sin(radians($1)) *
+              sin(radians(latitude))
+            )
+          ) AS distance
+        FROM restaurant
+        WHERE is_verified = true
+          AND name ILIKE $3
+      ) AS restaurant_with_distance
+      WHERE distance <= $4
+      ORDER BY distance ASC;
+    `;
+
+    const restaurants = await pool.query(query, [
+      Number(latitude),
+      Number(longitude),
+      `%${search}%`,
+      Number(radius),
+    ]);
+
+    return res.status(200).json({
+      message: "Restaurants fetched successfully",
+      count: restaurants.rows.length,
+      restaurants: restaurants.rows,
+    });
+  } catch (error) {
+    console.error(error);
+
+    return res.status(500).json({
+      message: "Internal Server Error",
+    });
+  }
+};
+
+const fetchSingleRestaurant = async (req, res) => {
+  try {
+    const { restaurantId } = req.params;
+
+    const restaurant = await pool.query(
+      `SELECT * FROM restaurant WHERE id = $1`,
+      [restaurantId]
+    );
+
+    if (restaurant.rows.length === 0) {
+      return res.status(404).json({
+        message: "Restaurant does not exist",
+      });
+    }
+
+    return res.status(200).json({
+      message: "Restaurant fetched successfully",
+      restaurant: restaurant.rows[0],
+    });
+  } catch (error) {
+    console.error(error);
+
+    return res.status(500).json({
+      message: "Internal Server Error",
+    });
+  }
+};
+
+
 module.exports = {
   addRestaurant,
   fetchMyRestaurant,
+  updateRestaurantStatus,
+  updateRestaurant,
+  getNearByRestaurant,
+  fetchSingleRestaurant
 };
